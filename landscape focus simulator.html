@@ -1,0 +1,1492 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive Landscape Photography Simulator</title>
+    <!-- Tailwind CSS for modern responsive styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom styles for sliders and UI enhancements */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: #374151;
+            height: 6px;
+            border-radius: 9999px;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #3b82f6;
+            cursor: pointer;
+            transition: transform 0.1s;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+        }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1f2937;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #4b5563;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #6b7280;
+        }
+    </style>
+</head>
+<body class="bg-gray-950 text-gray-100 min-h-screen font-sans flex flex-col antialiased">
+
+    <!-- Header -->
+    <header class="border-b border-gray-800 bg-gray-900 px-6 py-4 flex flex-col md:flex-row justify-between items-center gap-4">
+        <div class="flex items-center gap-3">
+            <!-- Icon -->
+            <div class="p-2 bg-blue-600 rounded-lg text-white">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+                    <circle cx="12" cy="13" r="4" stroke-width="2" />
+                </svg>
+            </div>
+            <div>
+                <h1 class="text-xl font-bold tracking-tight">Focus & Exposure Simulator</h1>
+                <p class="text-xs text-gray-400">Interactive Landscape Photography & Hyperfocal Engine</p>
+            </div>
+        </div>
+
+        <!-- Help Quick Guide -->
+        <div class="flex items-center gap-2">
+            <button onclick="toggleModal('modal-help')" class="px-3 py-1.5 bg-gray-800 hover:bg-gray-700 text-sm font-medium rounded-lg transition-colors border border-gray-700 flex items-center gap-1.5">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                Learn Hyperfocal
+            </button>
+            <button onclick="toggleModal('modal-challenges')" class="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-sm font-medium rounded-lg transition-colors flex items-center gap-1.5">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                Viewfinder Challenges
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Workspace Container -->
+    <main class="flex-1 max-w-[1600px] w-full mx-auto p-4 md:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        <!-- COLUMN 1: Camera Viewfinder & Visual Meters (Left, 7 columns) -->
+        <div class="lg:col-span-7 flex flex-col gap-6">
+            
+            <!-- Viewfinder Card -->
+            <div class="bg-gray-900 border border-gray-800 rounded-2xl overflow-hidden shadow-2xl flex flex-col relative group">
+                <!-- Viewfinder Header with Camera Stats -->
+                <div class="bg-black/40 px-4 py-2 border-b border-gray-800 flex justify-between items-center text-xs tracking-wider uppercase text-gray-400">
+                    <div class="flex items-center gap-4">
+                        <span id="stat-focal">50mm</span>
+                        <span id="stat-aperture">f/8.0</span>
+                        <span id="stat-shutter">1/125s</span>
+                        <span id="stat-iso">ISO 100</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="w-2.5 h-2.5 rounded-full bg-red-600 animate-pulse"></span>
+                        <span class="font-semibold text-gray-300">Live Feed</span>
+                    </div>
+                </div>
+
+                <!-- Canvas Wrapper -->
+                <div class="relative aspect-[3/2] w-full bg-black overflow-hidden select-none cursor-crosshair">
+                    <canvas id="viewfinderCanvas" class="w-full h-full block transition-transform duration-300"></canvas>
+                    
+                    <!-- Viewfinder Focus Point Target Ring -->
+                    <div id="focusRing" class="absolute pointer-events-none border-2 border-dashed border-red-500 rounded-full w-14 h-14 -translate-x-1/2 -translate-y-1/2 opacity-0 transition-all duration-250 ease-out flex items-center justify-center">
+                        <div class="w-2.5 h-2.5 bg-red-500 rounded-full"></div>
+                    </div>
+
+                    <!-- Ambient Grid Overlay Toggle Button -->
+                    <button id="gridToggleBtn" onclick="toggleGrid()" class="absolute bottom-4 right-4 bg-black/60 hover:bg-black/80 text-white p-2.5 rounded-lg border border-gray-700/50 backdrop-blur transition-all" title="Toggle Grid Layout">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path></svg>
+                    </button>
+
+                    <!-- Focus Label indicator over the layer focused -->
+                    <div id="focusIndicator" class="absolute top-4 left-4 bg-black/70 px-3 py-1.5 rounded-lg text-xs font-semibold text-blue-400 border border-blue-500/30 backdrop-blur flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-blue-500"></span>
+                        <span>Focused at: <strong id="indicator-dist">5.00m</strong></span>
+                    </div>
+
+                    <!-- Exposure Status Label -->
+                    <div id="expStatusBadge" class="absolute bottom-4 left-4 bg-black/70 px-3 py-1.5 rounded-lg text-xs font-semibold border backdrop-blur flex items-center gap-2">
+                        <span id="expStatusDot" class="w-2 h-2 rounded-full"></span>
+                        <span id="expStatusText">Analyzing...</span>
+                    </div>
+                </div>
+
+                <!-- Viewfinder Footer with Metering and Controls -->
+                <div class="bg-gray-950/80 p-4 border-t border-gray-800 flex flex-col sm:flex-row gap-4 items-center justify-between">
+                    
+                    <!-- Analog Exposure Light Meter -->
+                    <div class="flex flex-col items-center sm:items-start gap-1 w-full sm:w-auto">
+                        <div class="text-[10px] uppercase tracking-wider text-gray-500">Exposure Light Meter</div>
+                        <div class="flex items-center gap-1.5 text-xs text-gray-300 font-mono">
+                            <span>-3</span>
+                            <div class="flex gap-1 items-center bg-gray-900 px-3 py-1.5 rounded border border-gray-800">
+                                <span class="meter-tick" data-tick="-3">.</span>
+                                <span class="meter-tick" data-tick="-2">.</span>
+                                <span class="meter-tick" data-tick="-1">.</span>
+                                <span class="meter-tick text-blue-500 font-bold" data-tick="0">▼</span>
+                                <span class="meter-tick" data-tick="1">.</span>
+                                <span class="meter-tick" data-tick="2">.</span>
+                                <span class="meter-tick" data-tick="3">.</span>
+                            </div>
+                            <span>+3</span>
+                        </div>
+                    </div>
+
+                    <!-- Shutter Button & Time of Day preset -->
+                    <div class="flex items-center gap-3 w-full sm:w-auto justify-end">
+                        <!-- Lighting Selector -->
+                        <div class="flex flex-col gap-1">
+                            <label class="text-[10px] uppercase tracking-wider text-gray-500">Scene Lighting</label>
+                            <select id="ambientPreset" class="bg-gray-800 border border-gray-700 text-xs rounded-lg px-2 py-1.5 text-gray-100 focus:outline-none focus:ring-1 focus:ring-blue-500">
+                                <option value="15">Sunny Day (EV 15)</option>
+                                <option value="11" selected>Overcast / Golden Hour (EV 11)</option>
+                                <option value="6">Deep Dusk (EV 6)</option>
+                                <option value="0">Moonlit Night (EV 0)</option>
+                            </select>
+                        </div>
+
+                        <!-- Shutter Button -->
+                        <button onclick="takePicture()" class="px-5 py-2.5 bg-red-600 hover:bg-red-500 text-white font-semibold rounded-xl shadow-lg hover:shadow-red-900/30 transition-all flex items-center gap-2 text-sm">
+                            <span class="w-3 h-3 rounded-full bg-white animate-pulse"></span>
+                            Capture
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Mathematical DoF Depth Visualizer -->
+            <div class="bg-gray-900 border border-gray-800 rounded-2xl p-5 shadow-lg">
+                <div class="flex justify-between items-center mb-3">
+                    <h3 class="text-sm font-semibold text-gray-200 uppercase tracking-wider">Depth of Field Range Line</h3>
+                    <div class="text-xs text-gray-400">
+                        Near-to-Far Focus Bounds (Log Scale)
+                    </div>
+                </div>
+
+                <!-- Interactive DoF Range Plot -->
+                <div class="relative bg-gray-950 rounded-xl p-6 border border-gray-800 h-32 flex flex-col justify-end select-none">
+                    <!-- Distances labeled horizontally -->
+                    <div class="absolute inset-x-6 top-3 flex justify-between text-[10px] text-gray-500 font-mono">
+                        <span>0.5m</span>
+                        <span>1.5m (Foreground)</span>
+                        <span>10m (Mid)</span>
+                        <span>100m+ (Bg)</span>
+                    </div>
+
+                    <!-- Physical Range Axis Bar -->
+                    <div class="relative w-full h-3 bg-gray-800 rounded-full mb-4">
+                        
+                        <!-- Focused Plane Marker (Line / Dot) -->
+                        <div id="dofFocusLine" class="absolute top-1/2 -translate-y-1/2 w-4 h-4 bg-blue-500 rounded-full border-2 border-white shadow-lg transition-all duration-300 z-30" title="Focus Distance"></div>
+                        
+                        <!-- Green DoF Acceptable Area Bar -->
+                        <div id="dofGreenBar" class="absolute top-1/2 -translate-y-1/2 h-2.5 bg-emerald-500/50 border border-emerald-400/50 rounded-full transition-all duration-300 z-10"></div>
+                        
+                        <!-- Near Limit Pointer -->
+                        <div id="dofNearPointer" class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-2 h-5 bg-emerald-400 rounded transition-all duration-300 z-20" title="Near DoF Limit"></div>
+                        
+                        <!-- Far Limit Pointer -->
+                        <div id="dofFarPointer" class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-2 h-5 bg-emerald-400 rounded transition-all duration-300 z-20" title="Far DoF Limit"></div>
+
+                        <!-- Hyperfocal Distance Marker Pin -->
+                        <div id="dofHyperfocalLine" class="absolute top-1/2 -translate-y-1/2 w-1 h-6 bg-amber-500 transition-all duration-300 z-20" title="Hyperfocal Distance Indicator">
+                            <span class="absolute -top-4 -left-2 text-[8px] text-amber-400 font-bold">H</span>
+                        </div>
+                    </div>
+
+                    <!-- Legend -->
+                    <div class="flex flex-wrap gap-4 text-xs">
+                        <div class="flex items-center gap-1.5">
+                            <span class="w-3 h-3 bg-blue-500 rounded-full border border-white"></span>
+                            <span class="text-gray-300">Subject plane (<span id="txt-focus-plane">5.0m</span>)</span>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <span class="w-5 h-2.5 bg-emerald-500/50 border border-emerald-400/50 rounded"></span>
+                            <span class="text-gray-300">Acceptable DoF Range (<span id="txt-dof-range">0.5m</span>)</span>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <span class="w-0.5 h-4.5 bg-amber-500"></span>
+                            <span class="text-gray-300">Hyperfocal Point (<span id="txt-hyperfocal-p">4.2m</span>)</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- COLUMN 2: Exposure and Lens Control Board (Right, 5 columns) -->
+        <div class="lg:col-span-5 flex flex-col gap-6">
+            
+            <!-- Technical Metrics Board -->
+            <div class="bg-gray-900 border border-gray-800 rounded-2xl p-5 shadow-lg grid grid-cols-2 gap-4">
+                <div class="bg-gray-950 p-3 rounded-xl border border-gray-800 flex flex-col">
+                    <span class="text-xs text-gray-500">Hyperfocal Distance</span>
+                    <span id="calc-hyperfocal" class="text-xl font-mono font-bold text-amber-400">0.00 m</span>
+                    <span class="text-[10px] text-gray-400">Focus here to keep Foreground to Infinity reasonably sharp.</span>
+                </div>
+                <div class="bg-gray-950 p-3 rounded-xl border border-gray-800 flex flex-col">
+                    <span class="text-xs text-gray-500">Focus Limit Zone</span>
+                    <span id="calc-near-far" class="text-sm font-mono font-bold text-emerald-400 mt-1">Near: 0.00m<br>Far: 0.00m</span>
+                </div>
+            </div>
+
+            <!-- Focus Controls Card -->
+            <div class="bg-gray-900 border border-gray-800 rounded-2xl p-5 shadow-lg flex flex-col gap-4">
+                <h3 class="text-sm font-semibold text-gray-200 uppercase tracking-wider flex justify-between items-center">
+                    <span>Focusing System</span>
+                    <span class="text-xs text-blue-500 font-normal">Tip: Click objects on image to focus</span>
+                </h3>
+
+                <!-- Focus Target Buttons for easy landscape distances -->
+                <div class="grid grid-cols-4 gap-2">
+                    <button onclick="setFocusPreset(1.8, 'Foreground')" class="px-2 py-2 bg-gray-800 hover:bg-gray-700 rounded-lg text-xs font-medium border border-gray-700 text-center transition-colors">
+                        Foreground <br><span class="font-mono text-gray-400 text-[10px]">(1.8m)</span>
+                    </button>
+                    <button onclick="setFocusPreset(10.0, 'Midground')" class="px-2 py-2 bg-gray-800 hover:bg-gray-700 rounded-lg text-xs font-medium border border-gray-700 text-center transition-colors">
+                        Midground <br><span class="font-mono text-gray-400 text-[10px]">(10m)</span>
+                    </button>
+                    <button onclick="setFocusPreset(100.0, 'Background')" class="px-2 py-2 bg-gray-800 hover:bg-gray-700 rounded-lg text-xs font-medium border border-gray-700 text-center transition-colors">
+                        Background <br><span class="font-mono text-gray-400 text-[10px]">(100m)</span>
+                    </button>
+                    <!-- Quick Hyperfocal focus button -->
+                    <button onclick="snapToHyperfocal()" class="px-2 py-2 bg-amber-950/50 hover:bg-amber-900/50 text-amber-300 rounded-lg text-xs font-semibold border border-amber-800/60 text-center transition-colors">
+                        Snap to <br><span class="font-mono text-amber-400">Hyperfocal</span>
+                    </button>
+                </div>
+
+                <!-- Focus Distance Slider -->
+                <div class="flex flex-col gap-2">
+                    <div class="flex justify-between items-center text-xs font-semibold">
+                        <label for="focusSlider" class="text-gray-400">Manual Focus Distance</label>
+                        <span id="val-focus" class="font-mono text-blue-400">5.0m</span>
+                    </div>
+                    <!-- Non-linear slider simulating visual sensitivity closer to camera -->
+                    <input type="range" id="focusSlider" min="0.5" max="100" step="0.1" value="5" class="w-full">
+                </div>
+            </div>
+
+            <!-- Lens Optics Card (Focal length) -->
+            <div class="bg-gray-900 border border-gray-800 rounded-2xl p-5 shadow-lg flex flex-col gap-4">
+                <h3 class="text-sm font-semibold text-gray-200 uppercase tracking-wider">Lens Optics</h3>
+
+                <!-- Focal Length -->
+                <div class="flex flex-col gap-2">
+                    <div class="flex justify-between items-center text-xs font-semibold">
+                        <label for="focalSlider" class="text-gray-400">Focal Length (Zoom)</label>
+                        <span id="val-focal" class="font-mono text-blue-400">24mm</span>
+                    </div>
+                    <input type="range" id="focalSlider" min="14" max="200" step="1" value="24" class="w-full">
+                    <div class="flex justify-between text-[10px] text-gray-500">
+                        <span>14mm (Ultra-Wide)</span>
+                        <span>50mm (Standard)</span>
+                        <span>200mm (Telephoto)</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Exposure Triangle Panel Card -->
+            <div class="bg-gray-900 border border-gray-800 rounded-2xl p-5 shadow-lg flex flex-col gap-5">
+                <div class="flex justify-between items-center border-b border-gray-800 pb-2">
+                    <h3 class="text-sm font-semibold text-gray-200 uppercase tracking-wider">Exposure Controls</h3>
+                    
+                    <!-- Shooting Mode selector -->
+                    <select id="cameraMode" class="bg-gray-800 border border-gray-700 text-xs rounded-lg px-2 py-1 text-gray-100">
+                        <option value="M" selected>Manual Mode (M)</option>
+                        <option value="A">Aperture Priority (A)</option>
+                        <option value="S">Shutter Priority (S)</option>
+                    </select>
+                </div>
+
+                <!-- Aperture Slider -->
+                <div class="flex flex-col gap-2">
+                    <div class="flex justify-between items-center text-xs font-semibold">
+                        <div class="flex items-center gap-1">
+                            <span class="text-gray-400">Aperture</span>
+                            <span class="text-[10px] text-gray-500 font-normal">(Controls Depth of Field)</span>
+                        </div>
+                        <span id="val-aperture" class="font-mono text-emerald-400">f/8.0</span>
+                    </div>
+                    <input type="range" id="apertureSlider" min="0" max="8" step="1" value="5" class="w-full">
+                    <div class="flex justify-between text-[10px] text-gray-500 font-mono">
+                        <span>f/1.4</span>
+                        <span>f/2.8</span>
+                        <span>f/4.0</span>
+                        <span>f/5.6</span>
+                        <span>f/8.0</span>
+                        <span>f/11</span>
+                        <span>f/16</span>
+                        <span>f/22</span>
+                    </div>
+                </div>
+
+                <!-- Shutter Speed Slider -->
+                <div class="flex flex-col gap-2">
+                    <div class="flex justify-between items-center text-xs font-semibold">
+                        <div class="flex items-center gap-1">
+                            <span class="text-gray-400">Shutter Speed</span>
+                            <span class="text-[10px] text-gray-500 font-normal">(Controls Motion Blur)</span>
+                        </div>
+                        <span id="val-shutter" class="font-mono text-emerald-400">1/125s</span>
+                    </div>
+                    <input type="range" id="shutterSlider" min="0" max="15" step="1" value="8" class="w-full">
+                    <div class="flex justify-between text-[10px] text-gray-500 font-mono">
+                        <span>1/4000</span>
+                        <span>1/1000</span>
+                        <span>1/250</span>
+                        <span>1/60</span>
+                        <span>1/15</span>
+                        <span>1/2</span>
+                        <span>4s</span>
+                        <span>30s</span>
+                    </div>
+                </div>
+
+                <!-- ISO Sensitivity Slider -->
+                <div class="flex flex-col gap-2">
+                    <div class="flex justify-between items-center text-xs font-semibold">
+                        <div class="flex items-center gap-1">
+                            <span class="text-gray-400">ISO Speed</span>
+                            <span class="text-[10px] text-gray-500 font-normal">(Controls Noise / Grain)</span>
+                        </div>
+                        <span id="val-iso" class="font-mono text-emerald-400">ISO 100</span>
+                    </div>
+                    <input type="range" id="isoSlider" min="0" max="8" step="1" value="0" class="w-full">
+                    <div class="flex justify-between text-[10px] text-gray-500 font-mono">
+                        <span>100</span>
+                        <span>200</span>
+                        <span>400</span>
+                        <span>800</span>
+                        <span>1600</span>
+                        <span>3200</span>
+                        <span>6400</span>
+                        <span>12800</span>
+                        <span>25600</span>
+                    </div>
+                </div>
+
+                <!-- Scene Wind Slider -->
+                <div class="flex flex-col gap-2 border-t border-gray-800 pt-3">
+                    <div class="flex justify-between items-center text-xs font-semibold">
+                        <label for="windSlider" class="text-gray-400">Wind Force (Environment)</label>
+                        <span id="val-wind" class="font-mono text-gray-300">Moderate (15km/h)</span>
+                    </div>
+                    <input type="range" id="windSlider" min="0" max="50" step="5" value="15" class="w-full">
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Interactive Educational Modals -->
+    
+    <!-- Learn Hyperfocal Modal -->
+    <div id="modal-help" class="fixed inset-0 bg-black/80 flex items-center justify-center p-4 z-50 hidden backdrop-blur-sm">
+        <div class="bg-gray-900 border border-gray-800 max-w-2xl w-full rounded-2xl overflow-hidden shadow-2xl flex flex-col max-h-[90vh]">
+            <div class="px-6 py-4 border-b border-gray-800 flex justify-between items-center bg-gray-950">
+                <h3 class="text-lg font-bold text-amber-400 flex items-center gap-2">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path></svg>
+                    Understanding Hyperfocal Distance
+                </h3>
+                <button onclick="toggleModal('modal-help')" class="text-gray-400 hover:text-white text-xl font-bold">&times;</button>
+            </div>
+            <div class="p-6 overflow-y-auto text-sm text-gray-300 space-y-4">
+                <p>The **Hyperfocal Distance** is the exact focusing distance that provides the maximum possible Depth of Field for a given lens focal length and aperture setting.</p>
+                
+                <div class="bg-gray-950 p-4 rounded-xl border border-gray-800">
+                    <h4 class="font-semibold text-gray-200 mb-2">The Golden Rule of Hyperfocal:</h4>
+                    <p class="text-emerald-400">When focused at the Hyperfocal Distance, everything from **half that distance** all the way to **infinity** will be sharp and in focus.</p>
+                </div>
+
+                <h4 class="font-bold text-gray-100">Why Use This in Landscape Photography?</h4>
+                <p>If you focus on the infinitely distant mountains, your foreground rock (1.8m away) will become completely blurry. Conversely, if you focus directly on your foreground rock, the background mountains become blurry. By focusing on the **Hyperfocal Distance**, both will remain inside the acceptable range of sharpness!</p>
+                
+                <h4 class="font-bold text-gray-100">Mathematical Formula:</h4>
+                <div class="bg-gray-950 p-4 rounded-xl border border-gray-800 text-center font-mono text-sm">
+                    H = (f²) / (N * CoC) + f
+                </div>
+                <ul class="list-disc pl-5 space-y-1 text-gray-400">
+                    <li><strong>f:</strong> Lens Focal Length (mm)</li>
+                    <li><strong>N:</strong> Aperture F-Number</li>
+                    <li><strong>CoC:</strong> Circle of Confusion (standardized sensor limit, we use 0.03mm)</li>
+                </ul>
+            </div>
+            <div class="px-6 py-4 border-t border-gray-800 bg-gray-950 flex justify-end">
+                <button onclick="toggleModal('modal-help')" class="px-4 py-2 bg-blue-600 hover:bg-blue-500 rounded-lg font-medium transition-colors">Got it!</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Challenges Modal -->
+    <div id="modal-challenges" class="fixed inset-0 bg-black/80 flex items-center justify-center p-4 z-50 hidden backdrop-blur-sm">
+        <div class="bg-gray-900 border border-gray-800 max-w-2xl w-full rounded-2xl overflow-hidden shadow-2xl flex flex-col max-h-[90vh]">
+            <div class="px-6 py-4 border-b border-gray-800 flex justify-between items-center bg-gray-950">
+                <h3 class="text-lg font-bold text-blue-400 flex items-center gap-2">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"></path></svg>
+                    Interactive Landscape Challenges
+                </h3>
+                <button onclick="toggleModal('modal-challenges')" class="text-gray-400 hover:text-white text-xl font-bold">&times;</button>
+            </div>
+            <div class="p-6 overflow-y-auto space-y-4">
+                <p class="text-sm text-gray-300">Complete these photography simulation scenarios to test and master physical camera settings!</p>
+                
+                <!-- Challenge cards -->
+                <div class="space-y-3">
+                    <div class="bg-gray-950 p-4 rounded-xl border border-gray-800 hover:border-blue-500 transition-colors flex justify-between items-center">
+                        <div class="max-w-[75%]">
+                            <h4 class="font-bold text-gray-200 text-sm">Challenge 1: Crisp & Deep Landscape</h4>
+                            <p class="text-xs text-gray-400 mt-1">Achieve sharp foreground rock AND background mountains under bright daylight.</p>
+                        </div>
+                        <button onclick="loadChallengePreset(1)" class="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 rounded text-xs font-semibold">Load</button>
+                    </div>
+
+                    <div class="bg-gray-950 p-4 rounded-xl border border-gray-800 hover:border-blue-500 transition-colors flex justify-between items-center">
+                        <div class="max-w-[75%]">
+                            <h4 class="font-bold text-gray-200 text-sm">Challenge 2: Dreamy Smooth River</h4>
+                            <p class="text-xs text-gray-400 mt-1">Get the soft "milky water" river style during Dusk/Twilight without overexposing.</p>
+                        </div>
+                        <button onclick="loadChallengePreset(2)" class="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 rounded text-xs font-semibold">Load</button>
+                    </div>
+
+                    <div class="bg-gray-950 p-4 rounded-xl border border-gray-800 hover:border-blue-500 transition-colors flex justify-between items-center">
+                        <div class="max-w-[75%]">
+                            <h4 class="font-bold text-gray-200 text-sm">Challenge 3: High-ISO Astro Stars</h4>
+                            <p class="text-xs text-gray-400 mt-1">Expose details in Moonlit Night. Watch out for noise/grain trade-offs!</p>
+                        </div>
+                        <button onclick="loadChallengePreset(3)" class="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 rounded text-xs font-semibold">Load</button>
+                    </div>
+                </div>
+            </div>
+            <div class="px-6 py-4 border-t border-gray-800 bg-gray-950 flex justify-end">
+                <button onclick="toggleModal('modal-challenges')" class="px-4 py-2 bg-gray-800 hover:bg-gray-700 text-gray-100 rounded-lg font-medium transition-colors">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Captured Photo Toast/Popup -->
+    <div id="capturedToast" class="fixed top-6 right-6 bg-gray-900 border-2 border-emerald-500/50 rounded-2xl p-4 shadow-2xl z-50 max-w-sm w-full transform translate-x-96 opacity-0 transition-all duration-300 ease-out hidden">
+        <div class="flex gap-3">
+            <div class="p-2 bg-emerald-500/20 text-emerald-400 rounded-lg flex items-center justify-center">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+            </div>
+            <div>
+                <h4 class="font-bold text-gray-100 text-sm">Photo Captured!</h4>
+                <p id="capturedMeta" class="text-xs text-gray-400 mt-0.5">50mm, f/8, 1/125s, ISO 100</p>
+                <div class="mt-2 text-xs font-semibold px-2 py-1 rounded inline-block" id="toastEval">
+                    Perfect Exposure!
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="text-center py-6 bg-gray-950 border-t border-gray-900 text-xs text-gray-500">
+        Landscape Focus and Exposure simulator engine. Handcrafted using modern pure HTML5 Canvas and CSS. No extra installations needed.
+    </footer>
+
+    <!-- Logic Script -->
+    <script>
+        // UI Globals
+        const canvas = document.getElementById('viewfinderCanvas');
+        const ctx = canvas.getContext('2d');
+        const focusRing = document.getElementById('focusRing');
+
+        // Audio Context (Synthesized shutter clicks)
+        let audioCtx = null;
+
+        // Interactive Viewport setup
+        let canvasWidth = 900;
+        let canvasHeight = 600;
+        
+        // Define Landscape Distance Markers (meters)
+        const DIST_FOREGROUND = 1.8;
+        const DIST_MIDGROUND = 10.0;
+        const DIST_BACKGROUND = 200.0; // Simulated infinity
+
+        // Exposure & Triangle state arrays
+        const APERTURES = [1.4, 2, 2.8, 4, 5.6, 8, 11, 16, 22];
+        const SHUTTER_SPEEDS = [
+            { label: "1/4000", val: 1/4000 },
+            { label: "1/1000", val: 1/1000 },
+            { label: "1/250", val: 1/250 },
+            { label: "1/125", val: 1/125 },
+            { label: "1/60", val: 1/60 },
+            { label: "1/30", val: 1/30 },
+            { label: "1/15", val: 1/15 },
+            { label: "1/8", val: 1/8 },
+            { label: "1/4", val: 1/4 },
+            { label: "1/2", val: 1/2 },
+            { label: "1s", val: 1 },
+            { label: "2s", val: 2 },
+            { label: "4s", val: 4 },
+            { label: "8s", val: 8 },
+            { label: "15s", val: 15 },
+            { label: "30s", val: 30 }
+        ];
+        const ISOS = [100, 200, 400, 800, 1600, 3200, 6400, 12800, 25600];
+
+        // Active State of Camera
+        let state = {
+            focalLength: 24,         // mm
+            apertureIdx: 5,          // default: index of f/8
+            shutterIdx: 3,           // default: index of 1/125s
+            isoIdx: 0,               // default: index of ISO 100
+            focusDistance: 5.0,      // current focus distance (meters)
+            ambientLightEV: 11,      // Base EV of scene
+            windSpeed: 15,           // wind strength (km/h) for environmental blur
+            gridOn: false,           // Show viewfinder guidelines
+            shootingMode: 'M',       // M, A, or S
+        };
+
+        // Animation counters for water/wind
+        let animOffset = 0;
+
+        // Modal triggers
+        function toggleModal(id) {
+            const m = document.getElementById(id);
+            m.classList.toggle('hidden');
+        }
+
+        // Camera helper mode triggers
+        function toggleGrid() {
+            state.gridOn = !state.gridOn;
+        }
+
+        // Initial setup and bindings
+        window.addEventListener('load', () => {
+            initCanvas();
+            bindSliders();
+            calcPhysics();
+            
+            // Render loop
+            function frame() {
+                animOffset += state.windSpeed * 0.03 + 0.1;
+                calcPhysics();
+                drawScene();
+                requestAnimationFrame(frame);
+            }
+            requestAnimationFrame(frame);
+        });
+
+        function initCanvas() {
+            // Keep aspect ratio 3:2 responsive
+            canvas.width = canvasWidth;
+            canvas.height = canvasHeight;
+            
+            // Click to Focus on elements
+            canvas.addEventListener('mousedown', (e) => {
+                const rect = canvas.getBoundingClientRect();
+                const clickX = ((e.clientX - rect.left) / rect.width);
+                const clickY = ((e.clientY - rect.top) / rect.height);
+                
+                // Identify target clicked based on vertical heights
+                let targetDist = state.focusDistance;
+                let targetName = "Custom Zone";
+                
+                if (clickY > 0.65) {
+                    targetDist = DIST_FOREGROUND;
+                    targetName = "Foreground";
+                } else if (clickY > 0.42 && clickY <= 0.65) {
+                    targetDist = DIST_MIDGROUND;
+                    targetName = "Midground";
+                } else {
+                    targetDist = DIST_BACKGROUND;
+                    targetName = "Background";
+                }
+
+                setFocusPreset(targetDist, targetName);
+
+                // Show target visual focus ring on coordinates clicked
+                focusRing.style.left = `${clickX * 100}%`;
+                focusRing.style.top = `${clickY * 100}%`;
+                focusRing.style.opacity = '1';
+                setTimeout(() => {
+                    focusRing.style.opacity = '0';
+                }, 800);
+            });
+        }
+
+        // Set Slider events and visual syncs
+        function bindSliders() {
+            const focusSl = document.getElementById('focusSlider');
+            const focalSl = document.getElementById('focalSlider');
+            const apertureSl = document.getElementById('apertureSlider');
+            const shutterSl = document.getElementById('shutterSlider');
+            const isoSl = document.getElementById('isoSlider');
+            const windSl = document.getElementById('windSlider');
+            const ambientSel = document.getElementById('ambientPreset');
+            const modeSel = document.getElementById('cameraMode');
+
+            focusSl.addEventListener('input', (e) => {
+                // Map slider logarithmically to feel natural (near is high-precision)
+                const val = parseFloat(e.target.value);
+                state.focusDistance = parseFloat(val.toFixed(2));
+                updateFocusLabels();
+            });
+
+            focalSl.addEventListener('input', (e) => {
+                state.focalLength = parseInt(e.target.value);
+                document.getElementById('val-focal').innerText = state.focalLength + "mm";
+                document.getElementById('stat-focal').innerText = state.focalLength + "mm";
+            });
+
+            apertureSl.addEventListener('input', (e) => {
+                state.apertureIdx = parseInt(e.target.value);
+                syncApertureDisplay();
+                handleAutoExposure();
+            });
+
+            shutterSl.addEventListener('input', (e) => {
+                state.shutterIdx = parseInt(e.target.value);
+                syncShutterDisplay();
+                handleAutoExposure();
+            });
+
+            isoSl.addEventListener('input', (e) => {
+                state.isoIdx = parseInt(e.target.value);
+                syncISODisplay();
+                handleAutoExposure();
+            });
+
+            windSl.addEventListener('input', (e) => {
+                state.windSpeed = parseInt(e.target.value);
+                let lbl = "Calm";
+                if (state.windSpeed > 10) lbl = "Moderate";
+                if (state.windSpeed > 25) lbl = "Strong Wind";
+                if (state.windSpeed > 40) lbl = "Gale Force";
+                document.getElementById('val-wind').innerText = `${lbl} (${state.windSpeed}km/h)`;
+            });
+
+            ambientSel.addEventListener('change', (e) => {
+                state.ambientLightEV = parseInt(e.target.value);
+                handleAutoExposure();
+            });
+
+            modeSel.addEventListener('change', (e) => {
+                state.shootingMode = e.target.value;
+                // Enable/Disable controls depending on shooting modes
+                enableSlidersByMode();
+                handleAutoExposure();
+            });
+        }
+
+        // Disable specific sliders if in Priority modes (A or S)
+        function enableSlidersByMode() {
+            const shSlider = document.getElementById('shutterSlider');
+            const apSlider = document.getElementById('apertureSlider');
+            
+            shSlider.disabled = (state.shootingMode === 'A');
+            apSlider.disabled = (state.shootingMode === 'S');
+            
+            shSlider.className = shSlider.disabled ? "w-full opacity-30 cursor-not-allowed" : "w-full";
+            apSlider.className = apSlider.disabled ? "w-full opacity-30 cursor-not-allowed" : "w-full";
+        }
+
+        function setFocusPreset(dist, name) {
+            state.focusDistance = dist;
+            document.getElementById('focusSlider').value = dist;
+            updateFocusLabels();
+        }
+
+        function snapToHyperfocal() {
+            const hyper = parseFloat(document.getElementById('calc-hyperfocal').innerText);
+            if (hyper > 0.5 && hyper < 100) {
+                setFocusPreset(hyper, "Hyperfocal Point");
+            } else if (hyper >= 100) {
+                setFocusPreset(100.0, "Background / Limit");
+            } else {
+                setFocusPreset(0.5, "Minimum focus distance limit");
+            }
+        }
+
+        function updateFocusLabels() {
+            document.getElementById('val-focus').innerText = state.focusDistance.toFixed(2) + "m";
+            document.getElementById('indicator-dist').innerText = state.focusDistance.toFixed(2) + "m";
+        }
+
+        function syncApertureDisplay() {
+            const val = APERTURES[state.apertureIdx];
+            document.getElementById('val-aperture').innerText = "f/" + val.toFixed(1);
+            document.getElementById('stat-aperture').innerText = "f/" + val.toFixed(1);
+        }
+
+        function syncShutterDisplay() {
+            const val = SHUTTER_SPEEDS[state.shutterIdx].label;
+            document.getElementById('val-shutter').innerText = val + "s";
+            document.getElementById('stat-shutter').innerText = val + "s";
+        }
+
+        function syncISODisplay() {
+            const val = ISOS[state.isoIdx];
+            document.getElementById('val-iso').innerText = "ISO " + val;
+            document.getElementById('stat-iso').innerText = "ISO " + val;
+        }
+
+        // Auto Exposure compensation logic (Aperture priority / Shutter priority modes)
+        function handleAutoExposure() {
+            if (state.shootingMode === 'M') return;
+
+            const aperture = APERTURES[state.apertureIdx];
+            const iso = ISOS[state.isoIdx];
+
+            if (state.shootingMode === 'A') {
+                // Auto compute shutter speed indices for targeted light balance
+                // Perfect Shutter Speed = (aperture^2 * 100) / (ambientLightIntensity * ISO)
+                const targetEV = state.ambientLightEV;
+                
+                // Ev formula: EV_camera = log2(N^2 / t) -> t = N^2 / 2^(EV_camera)
+                // Adjusting for ISO: EV_adjusted = EV_camera - log2(ISO/100)
+                // So target EV_camera = targetEV + log2(ISO/100)
+                const evCamera = targetEV + Math.log2(iso / 100);
+                const optimalT = Math.pow(aperture, 2) / Math.pow(2, evCamera);
+
+                // Find closest standard Shutter Speed index
+                let closestIdx = 0;
+                let minDiff = Infinity;
+                for (let i = 0; i < SHUTTER_SPEEDS.length; i++) {
+                    const diff = Math.abs(SHUTTER_SPEEDS[i].val - optimalT);
+                    if (diff < minDiff) {
+                        minDiff = diff;
+                        closestIdx = i;
+                    }
+                }
+                state.shutterIdx = closestIdx;
+                document.getElementById('shutterSlider').value = closestIdx;
+                syncShutterDisplay();
+            } else if (state.shootingMode === 'S') {
+                // Auto compute aperture index
+                const shutter = SHUTTER_SPEEDS[state.shutterIdx].val;
+                const targetEV = state.ambientLightEV;
+                const evCamera = targetEV + Math.log2(iso / 100);
+                
+                // N^2 = t * 2^(EV_camera) -> N = sqrt(t * 2^EV)
+                const optimalN = Math.sqrt(shutter * Math.pow(2, evCamera));
+
+                let closestIdx = 0;
+                let minDiff = Infinity;
+                for (let i = 0; i < APERTURES.length; i++) {
+                    const diff = Math.abs(APERTURES[i] - optimalN);
+                    if (diff < minDiff) {
+                        minDiff = diff;
+                        closestIdx = i;
+                    }
+                }
+                state.apertureIdx = closestIdx;
+                document.getElementById('apertureSlider').value = closestIdx;
+                syncApertureDisplay();
+            }
+        }
+
+        // Real-time Physics Engine: Depth of field & light meter
+        let physics = {};
+        function calcPhysics() {
+            const f = state.focalLength; // in mm
+            const N = APERTURES[state.apertureIdx];
+            const ISO = ISOS[state.isoIdx];
+            const t = SHUTTER_SPEEDS[state.shutterIdx].val;
+            const s = state.focusDistance; // focused subject distance in meters
+
+            // Standard Circle of Confusion for full frame camera = 0.03mm
+            const CoC = 0.03; 
+
+            // 1. Calculate Hyperfocal Distance (in meters)
+            // H = (f^2) / (N * CoC) + f
+            // Convert everything to meters
+            const H = ((f * f) / (N * CoC) + f) / 1000;
+            physics.hyperfocal = H;
+
+            // 2. Near Limit of DoF (meters)
+            // Dn = (s * (H - f)) / (H + s - 2f) (assuming f is negligible relative to standard bounds)
+            const fMeters = f / 1000;
+            let Dn = (s * (H - fMeters)) / (H + s - 2 * fMeters);
+            if (Dn < 0) Dn = 0.5; // absolute camera focusing physical threshold
+            physics.nearLimit = Dn;
+
+            // 3. Far Limit of DoF (meters)
+            let Df;
+            if (s >= H) {
+                Df = Infinity;
+            } else {
+                Df = (s * (H - fMeters)) / (H - s);
+            }
+            physics.farLimit = Df;
+
+            // Update DOM readouts
+            document.getElementById('calc-hyperfocal').innerText = H.toFixed(2) + " m";
+            
+            const rangeStr = `Near: ${Dn.toFixed(2)}m\nFar: ${Df === Infinity ? 'Infinity' : Df.toFixed(2) + 'm'}`;
+            document.getElementById('calc-near-far').innerText = rangeStr;
+
+            // 4. Calculate Exposure value (stops relative to optimal)
+            // Base Exposure Value of Camera: EV = log2( N^2 / t )
+            const evCamera = Math.log2((N * N) / t);
+            // Adjust base EV depending on ISO
+            const evAdjusted = evCamera - Math.log2(ISO / 100);
+            
+            // Exposure error: Ambient scene lighting subtracted by the sensor capture speed settings
+            const expError = state.ambientLightEV - evAdjusted;
+            physics.exposureError = expError; // 0 is perfect, negative is overexposed (too bright), positive is underexposed (too dark)
+
+            // Update visual slider range diagrams
+            drawDoFDiagram(s, Dn, Df, H);
+            updateExposureMeter(expError);
+        }
+
+        // Draw horizontal linear visualization mapping logarithmic scale of distance to physical layout
+        function drawDoFDiagram(s, near, far, hyper) {
+            // Log scale function to represent 0.5m -> 150m nicely in a narrow viewport
+            function valToPercent(v) {
+                if (v === Infinity || v > 120) return 98;
+                // Logarithmic compression for aesthetic balance
+                const minL = Math.log(0.5);
+                const maxL = Math.log(120);
+                const valL = Math.log(Math.max(0.5, v));
+                const pct = ((valL - minL) / (maxL - minL)) * 100;
+                return Math.min(Math.max(0.5, pct), 99);
+            }
+
+            const focusPct = valToPercent(s);
+            const nearPct = valToPercent(near);
+            const farPct = valToPercent(far);
+            const hyperPct = valToPercent(hyper);
+
+            // Set positions of UI elements
+            document.getElementById('dofFocusLine').style.left = `${focusPct}%`;
+            document.getElementById('dofNearPointer').style.left = `${nearPct}%`;
+            document.getElementById('dofFarPointer').style.left = `${farPct}%`;
+            document.getElementById('dofHyperfocalLine').style.left = `${hyperPct}%`;
+
+            // Adjust Green acceptable range bar
+            const barLeft = nearPct;
+            const barWidth = farPct - nearPct;
+            const greenBar = document.getElementById('dofGreenBar');
+            greenBar.style.left = `${barLeft}%`;
+            greenBar.style.width = `${barWidth}%`;
+
+            // Text metadata details
+            document.getElementById('txt-focus-plane').innerText = `${s.toFixed(2)}m`;
+            document.getElementById('txt-hyperfocal-p').innerText = `${hyper.toFixed(2)}m`;
+            const maxFarTxt = far === Infinity ? 'Infinity' : far.toFixed(2) + 'm';
+            document.getElementById('txt-dof-range').innerText = `${near.toFixed(2)}m to ${maxFarTxt}`;
+        }
+
+        // Dynamic analog styling
+        function updateExposureMeter(error) {
+            const ticks = document.querySelectorAll('.meter-tick');
+            ticks.forEach(t => {
+                t.className = "meter-tick text-gray-600";
+            });
+
+            // Quantize error to ticks
+            let activeTick = 0;
+            if (error < -2.2) activeTick = -3;
+            else if (error >= -2.2 && error < -1.2) activeTick = -2;
+            else if (error >= -1.2 && error < -0.3) activeTick = -1;
+            else if (error >= -0.3 && error <= 0.3) activeTick = 0;
+            else if (error > 0.3 && error <= 1.2) activeTick = 1;
+            else if (error > 1.2 && error <= 2.2) activeTick = 2;
+            else activeTick = 3;
+
+            ticks.forEach(t => {
+                const numVal = parseInt(t.getAttribute('data-tick'));
+                if (numVal === activeTick) {
+                    if (numVal === 0) {
+                        t.className = "meter-tick text-emerald-400 font-extrabold text-sm scale-125";
+                    } else {
+                        t.className = "meter-tick text-yellow-500 font-bold text-sm";
+                    }
+                }
+            });
+
+            // Exposure Badge visual state
+            const badge = document.getElementById('expStatusBadge');
+            const badgeDot = document.getElementById('expStatusDot');
+            const badgeTxt = document.getElementById('expStatusText');
+
+            if (activeTick === 0) {
+                badge.className = "absolute bottom-4 left-4 bg-black/70 px-3 py-1.5 rounded-lg text-xs font-semibold border border-emerald-500/30 text-emerald-400 backdrop-blur flex items-center gap-2";
+                badgeDot.className = "w-2 h-2 rounded-full bg-emerald-500";
+                badgeTxt.innerText = "Optimal Exposure";
+            } else if (activeTick < 0) {
+                badge.className = "absolute bottom-4 left-4 bg-black/70 px-3 py-1.5 rounded-lg text-xs font-semibold border border-amber-500/30 text-amber-400 backdrop-blur flex items-center gap-2";
+                badgeDot.className = "w-2 h-2 rounded-full bg-amber-400 animate-pulse";
+                badgeTxt.innerText = "Overexposed (Too Bright)";
+            } else {
+                badge.className = "absolute bottom-4 left-4 bg-black/70 px-3 py-1.5 rounded-lg text-xs font-semibold border border-blue-500/30 text-blue-400 backdrop-blur flex items-center gap-2";
+                badgeDot.className = "w-2 h-2 rounded-full bg-blue-500 animate-pulse";
+                badgeTxt.innerText = "Underexposed (Too Dark)";
+            }
+        }
+
+        // Web Audio Synthesized Camera Shutter Sound Effect
+        function playShutterSound() {
+            try {
+                if (!audioCtx) {
+                    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+                
+                // Sound setup: Mirror a physical mirror mechanism (click-clack)
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(320, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(80, audioCtx.currentTime + 0.12);
+                
+                gain.gain.setValueAtTime(0.5, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.15);
+                
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.15);
+
+                // Quick secondary delay click (the mirror reset return)
+                setTimeout(() => {
+                    const osc2 = audioCtx.createOscillator();
+                    const gain2 = audioCtx.createGain();
+                    osc2.type = 'sine';
+                    osc2.frequency.setValueAtTime(210, audioCtx.currentTime);
+                    osc2.frequency.exponentialRampToValueAtTime(10, audioCtx.currentTime + 0.08);
+                    gain2.gain.setValueAtTime(0.3, audioCtx.currentTime);
+                    gain2.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.08);
+                    osc2.connect(gain2);
+                    gain2.connect(audioCtx.destination);
+                    osc2.start();
+                    osc2.stop(audioCtx.currentTime + 0.08);
+                }, 100);
+
+            } catch (err) {
+                console.log("Audio simulation blocked or unsupported.");
+            }
+        }
+
+        // Capture photo action
+        function takePicture() {
+            playShutterSound();
+            
+            // Build dynamic telemetry string
+            const ap = "f/" + APERTURES[state.apertureIdx].toFixed(1);
+            const sh = SHUTTER_SPEEDS[state.shutterIdx].label;
+            const iso = "ISO " + ISOS[state.isoIdx];
+            const focal = state.focalLength + "mm";
+            
+            document.getElementById('capturedMeta').innerText = `${focal}, ${ap}, ${sh}s, ${iso}`;
+            
+            // Determine exposure feedback message
+            const evErr = physics.exposureError;
+            const toastEval = document.getElementById('toastEval');
+            
+            if (Math.abs(evErr) <= 0.6) {
+                toastEval.innerText = "★ Perfect Sharpness & Exposure Match!";
+                toastEval.className = "mt-2 text-xs font-semibold px-2 py-1 rounded inline-block bg-emerald-500/20 text-emerald-400 border border-emerald-500/30";
+            } else if (evErr > 0.6) {
+                toastEval.innerText = "⚠ Severely Underexposed (Black silhouette)";
+                toastEval.className = "mt-2 text-xs font-semibold px-2 py-1 rounded inline-block bg-blue-500/20 text-blue-400 border border-blue-500/30";
+            } else {
+                toastEval.innerText = "⚠ Blown-out Highlight Exposure (Too bright)";
+                toastEval.className = "mt-2 text-xs font-semibold px-2 py-1 rounded inline-block bg-amber-500/20 text-amber-400 border border-amber-500/30";
+            }
+
+            // Quick Viewfinder Flash Feedback Animation
+            canvas.style.transform = "scale(0.97)";
+            setTimeout(() => { canvas.style.transform = "scale(1)"; }, 120);
+
+            // Pop up feedback toast
+            const toast = document.getElementById('capturedToast');
+            toast.classList.remove('hidden');
+            setTimeout(() => {
+                toast.style.transform = "translateX(0)";
+                toast.style.opacity = "1";
+            }, 50);
+
+            setTimeout(() => {
+                toast.style.transform = "translateX(100%)";
+                toast.style.opacity = "0";
+            }, 3500);
+        }
+
+        // Challenge presets
+        function loadChallengePreset(chNo) {
+            toggleModal('modal-challenges');
+            
+            if (chNo === 1) {
+                // Crisp Landscape target setup
+                state.ambientLightEV = 15; // sunny day
+                document.getElementById('ambientPreset').value = "15";
+                
+                state.focalLength = 18; // wide lens
+                document.getElementById('focalSlider').value = 18;
+                document.getElementById('val-focal').innerText = "18mm";
+                
+                state.apertureIdx = 6; // f/16 (Very deep depth of field)
+                document.getElementById('apertureSlider').value = 6;
+                syncApertureDisplay();
+                
+                state.shutterIdx = 3; // 1/125s
+                document.getElementById('shutterSlider').value = 3;
+                syncShutterDisplay();
+                
+                state.isoIdx = 0; // ISO 100
+                document.getElementById('isoSlider').value = 0;
+                syncISODisplay();
+
+                // Set focus close to foreground/hyperfocal to keep mountains sharp!
+                setFocusPreset(1.5, "Custom Plane");
+            } else if (chNo === 2) {
+                // Smooth silky water Dusk effect
+                state.ambientLightEV = 6; // deep dusk
+                document.getElementById('ambientPreset').value = "6";
+                
+                state.focalLength = 28;
+                document.getElementById('focalSlider').value = 28;
+                document.getElementById('val-focal').innerText = "28mm";
+                
+                state.apertureIdx = 5; // f/8
+                document.getElementById('apertureSlider').value = 5;
+                syncApertureDisplay();
+
+                state.shutterIdx = 13; // 8 seconds long exposure
+                document.getElementById('shutterSlider').value = 13;
+                syncShutterDisplay();
+
+                state.isoIdx = 0; // ISO 100 for minimal noise
+                document.getElementById('isoSlider').value = 0;
+                syncISODisplay();
+
+                setFocusPreset(10.0, "Midground");
+            } else if (chNo === 3) {
+                // Astro stars Milky way setup
+                state.ambientLightEV = 0; // pitch dark starlight
+                document.getElementById('ambientPreset').value = "0";
+                
+                state.focalLength = 14; // Ultra wide lens to prevent trailing
+                document.getElementById('focalSlider').value = 14;
+                document.getElementById('val-focal').innerText = "14mm";
+
+                state.apertureIdx = 1; // f/2.0 bright lens
+                document.getElementById('apertureSlider').value = 1;
+                syncApertureDisplay();
+
+                state.shutterIdx = 15; // 30s open exposure
+                document.getElementById('shutterSlider').value = 15;
+                syncShutterDisplay();
+
+                state.isoIdx = 6; // ISO 6400 to gain exposure
+                document.getElementById('isoSlider').value = 6;
+                syncISODisplay();
+
+                setFocusPreset(100.0, "Infinity stars");
+            }
+            calcPhysics();
+        }
+
+        // DYNAMIC RENDERING ENGINE FOR SIMULATOR CANVAS
+        function drawScene() {
+            ctx.clearRect(0, 0, canvasWidth, canvasHeight);
+
+            const f = state.focalLength;
+            const N = APERTURES[state.apertureIdx];
+            const s = state.focusDistance;
+            
+            // Calculate actual physical blur circle radius at the respective distances:
+            // d = element real-world distance (meters)
+            // c = f^2 * |d-s| / [ N * d * (s*1000 - f) ]
+            function getBlurPixels(elementDist) {
+                const d = elementDist;
+                const fM = f; // using f in millimeters
+                const num = fM * fM * Math.abs(d - s);
+                // convert s in meters to mm (s * 1000)
+                const denom = N * d * ((s * 1000) - fM);
+                
+                if (denom === 0) return 0;
+                
+                const coc = Math.abs(num / denom); // resulting Circle of confusion
+                
+                // Scale factor for aesthetic render screen blur representation
+                // Scale factor adjusted slightly so f/1.4 blur looks properly dreamy, f/16 is sharp
+                const blurScale = 380; 
+                let blurRadius = coc * blurScale;
+                
+                // Keep blur limits bounded for rendering engine performance
+                return Math.min(blurRadius, 45);
+            }
+
+            const fgBlur = getBlurPixels(DIST_FOREGROUND);
+            const mgBlur = getBlurPixels(DIST_MIDGROUND);
+            const bgBlur = getBlurPixels(DIST_BACKGROUND);
+
+            // Shutter Speed influence on MOTION BLUR
+            // Fast shutter freezes action, slow shutter smears moving parts (water/leaves)
+            const shutterVal = SHUTTER_SPEEDS[state.shutterIdx].val;
+            
+            // Motion factor is proportional to duration the shutter is open
+            const motionBlurFactor = Math.min(shutterVal * 4.0 * (state.windSpeed / 10), 30);
+            
+            // River long-exposure blur element
+            const riverSmoothFactor = shutterVal >= 1.0; // Is it long exposure?
+
+            // 1. DRAW BACKGROUND LAYER (Distance: Infinity, 200m)
+            ctx.save();
+            ctx.filter = `blur(${bgBlur}px)`;
+            drawSkyAndMountains();
+            ctx.restore();
+
+            // 2. DRAW RIVER LAYER (Mid-to-far transition: 30m)
+            ctx.save();
+            // Blended river blur between focus blur and shutter-induced motion blur
+            const riverBlur = getBlurPixels(30.0);
+            ctx.filter = `blur(${riverBlur}px)`;
+            drawRiver(riverSmoothFactor, motionBlurFactor);
+            ctx.restore();
+
+            // 3. DRAW MIDGROUND LAYER (Pine Tree & Cabin: 10m)
+            ctx.save();
+            // Foliage moves dynamically in the wind creating motion blur
+            const branchMovement = state.windSpeed > 10 ? Math.sin(animOffset * 0.8) * (state.windSpeed / 5) * Math.min(shutterVal, 0.5) : 0;
+            ctx.filter = `blur(${mgBlur}px)`;
+            drawPineTreeAndCabin(branchMovement);
+            ctx.restore();
+
+            // 4. DRAW FOREGROUND LAYER (Rock & Wildflowers: 1.8m)
+            ctx.save();
+            ctx.filter = `blur(${fgBlur}px)`;
+            drawForegroundRock(fgBlur);
+            ctx.restore();
+
+            // 5. POST-PROCESSING OVERLAYS
+
+            // ISO Noise/Grain Simulation: Draw random pixels proportional to ISO speed
+            if (ISOS[state.isoIdx] >= 800) {
+                drawNoiseOverlay(ISOS[state.isoIdx]);
+            }
+
+            // Global Shutter Speed & Aperture Exposure filter simulation
+            // This applies a black/white overlay mapping physical light balance errors
+            drawExposureFilter();
+
+            // Camera Viewfinder Hud / Thirds grid lines
+            if (state.gridOn) {
+                drawViewfinderGrid();
+            }
+        }
+
+        // Visual Layout Elements: Background
+        function drawSkyAndMountains() {
+            const evPreset = state.ambientLightEV;
+            let skyGrad = ctx.createLinearGradient(0, 0, 0, canvasHeight * 0.7);
+
+            // Dynamically match sky style to selected ambient lighting
+            if (evPreset === 15) { // Sunny
+                skyGrad.addColorStop(0, '#1d4ed8'); // Rich blue
+                skyGrad.addColorStop(0.5, '#38bdf8'); // Cyan-sky
+                skyGrad.addColorStop(1, '#bae6fd'); // Foggy horizon
+            } else if (evPreset === 11) { // Overcast / Golden Hour
+                skyGrad.addColorStop(0, '#fdba74'); // Warm golden
+                skyGrad.addColorStop(0.4, '#f97316'); // Sunrise orange
+                skyGrad.addColorStop(1, '#ffedd5'); // Horizon haze
+            } else if (evPreset === 6) { // Dusk
+                skyGrad.addColorStop(0, '#312e81'); // Dark purple
+                skyGrad.addColorStop(0.6, '#4f46e5'); // Deep indigo
+                skyGrad.addColorStop(1, '#f43f5e'); // Twilight pink
+            } else { // Stars / Midnight
+                skyGrad.addColorStop(0, '#020617'); // Pitch navy
+                skyGrad.addColorStop(1, '#0f172a'); // Horizon starlight
+            }
+
+            ctx.fillStyle = skyGrad;
+            ctx.fillRect(0, 0, canvasWidth, canvasHeight);
+
+            // Draw Stars if night setting
+            if (evPreset === 0) {
+                ctx.fillStyle = "#ffffff";
+                for (let i = 0; i < 45; i++) {
+                    const starX = (Math.sin(i * 312.42) * 0.5 + 0.5) * canvasWidth;
+                    const starY = (Math.cos(i * 853.11) * 0.5 + 0.5) * (canvasHeight * 0.4);
+                    const size = (Math.sin(i + animOffset * 0.05) * 0.5 + 0.5) * 2;
+                    ctx.fillRect(starX, starY, size, size);
+                }
+            }
+
+            // Draw distant Mountains (Background)
+            // Mountain Peak Left
+            ctx.fillStyle = evPreset === 0 ? "#090d16" : (evPreset === 6 ? "#1e1b4b" : "#475569");
+            ctx.beginPath();
+            ctx.moveTo(-100, canvasHeight * 0.65);
+            ctx.lineTo(250, canvasHeight * 0.22);
+            ctx.lineTo(600, canvasHeight * 0.65);
+            ctx.closePath();
+            ctx.fill();
+
+            // Mountain Peak Right
+            ctx.fillStyle = evPreset === 0 ? "#05080c" : (evPreset === 6 ? "#17143a" : "#334155");
+            ctx.beginPath();
+            ctx.moveTo(300, canvasHeight * 0.65);
+            ctx.lineTo(650, canvasHeight * 0.15);
+            ctx.lineTo(1050, canvasHeight * 0.65);
+            ctx.closePath();
+            ctx.fill();
+
+            // Draw distant horizon mountain layers to establish perspective
+            ctx.fillStyle = evPreset === 0 ? "#020408" : (evPreset === 6 ? "#0f0d22" : "#1e293b");
+            ctx.beginPath();
+            ctx.moveTo(100, canvasHeight * 0.65);
+            ctx.lineTo(480, canvasHeight * 0.32);
+            ctx.lineTo(850, canvasHeight * 0.65);
+            ctx.closePath();
+            ctx.fill();
+        }
+
+        // River rendering with silky smooth dynamic transition based on shutter speeds
+        function drawRiver(isSmoothLongExp, motionAmt) {
+            ctx.save();
+            
+            // If shutter speed is long, we draw overlapping semi-transparent river layers
+            // simulating a glowing milky river trail. If fast, we draw sharp, distinct waves
+            if (isSmoothLongExp) {
+                ctx.strokeStyle = "rgba(255, 255, 255, 0.45)";
+                ctx.lineWidth = 14;
+                ctx.lineCap = "round";
+                ctx.shadowColor = "#e0f2fe";
+                ctx.shadowBlur = 10 + motionAmt;
+                
+                // Multiple dynamic wave layers to create soft "flowing time" water
+                for (let i = 0; i < 4; i++) {
+                    ctx.beginPath();
+                    ctx.moveTo(480, canvasHeight * 0.52);
+                    
+                    // Winding Bezier paths
+                    ctx.bezierCurveTo(
+                        440 + Math.sin(animOffset * 0.05 + i) * 3, canvasHeight * 0.58,
+                        550 + Math.cos(animOffset * 0.05 - i) * 4, canvasHeight * 0.62,
+                        320, canvasHeight * 0.8
+                    );
+                    ctx.stroke();
+                }
+            } else {
+                // Short crisp Shutter: sharp reflective blue/white textures
+                ctx.strokeStyle = "#0284c7";
+                ctx.lineWidth = 15;
+                ctx.lineCap = "round";
+                
+                ctx.beginPath();
+                ctx.moveTo(480, canvasHeight * 0.52);
+                ctx.bezierCurveTo(440, canvasHeight * 0.58, 550, canvasHeight * 0.62, 320, canvasHeight * 0.8);
+                ctx.stroke();
+
+                // Crisp wave highlights
+                ctx.strokeStyle = "#e0f2fe";
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.moveTo(470 + Math.sin(animOffset * 0.2) * 4, canvasHeight * 0.54);
+                ctx.lineTo(440 + Math.sin(animOffset * 0.2) * 4, canvasHeight * 0.58);
+                ctx.stroke();
+            }
+            
+            ctx.restore();
+        }
+
+        // Midground Pine tree & cabin
+        function drawPineTreeAndCabin(sway) {
+            const evPreset = state.ambientLightEV;
+            const xOffset = 620;
+            const yOffset = canvasHeight * 0.52;
+
+            // Simple cabin design in background of forest
+            ctx.fillStyle = evPreset === 0 ? "#0b1329" : "#451a03";
+            ctx.fillRect(xOffset - 120, yOffset - 35, 60, 35);
+            // Cabin Roof
+            ctx.fillStyle = evPreset === 0 ? "#020617" : "#7f1d1d";
+            ctx.beginPath();
+            ctx.moveTo(xOffset - 130, yOffset - 35);
+            ctx.lineTo(xOffset - 90, yOffset - 60);
+            ctx.lineTo(xOffset - 50, yOffset - 35);
+            ctx.closePath();
+            ctx.fill();
+
+            // Glow window if dusk/night
+            if (evPreset <= 6) {
+                ctx.fillStyle = "#f59e0b";
+                ctx.fillRect(xOffset - 105, yOffset - 22, 12, 12);
+            }
+
+            // Midground Hill ground
+            ctx.fillStyle = evPreset === 0 ? "#052e16" : (evPreset === 6 ? "#064e3b" : "#14532d");
+            ctx.beginPath();
+            ctx.moveTo(350, canvasHeight * 0.65);
+            ctx.quadraticCurveTo(600, canvasHeight * 0.42, 950, canvasHeight * 0.58);
+            ctx.lineTo(950, canvasHeight);
+            ctx.lineTo(350, canvasHeight);
+            ctx.closePath();
+            ctx.fill();
+
+            // Coniferous Pine tree silhouettes (Sway dynamically in wind)
+            const trunkColor = evPreset === 0 ? "#022c22" : "#3f3f46";
+            const foliageColor = evPreset === 0 ? "#064e3b" : (evPreset === 6 ? "#022c22" : "#166534");
+
+            // Trunk
+            ctx.fillStyle = trunkColor;
+            ctx.fillRect(xOffset - 8 + sway * 0.1, yOffset - 10, 16, 75);
+
+            // Leaves/Pine levels
+            ctx.fillStyle = foliageColor;
+            
+            // Segment 3
+            ctx.beginPath();
+            ctx.moveTo(xOffset - 50 + sway, yOffset + 15);
+            ctx.lineTo(xOffset + sway, yOffset - 40);
+            ctx.lineTo(xOffset + 50 + sway, yOffset + 15);
+            ctx.closePath();
+            ctx.fill();
+
+            // Segment 2
+            ctx.beginPath();
+            ctx.moveTo(xOffset - 40 + sway * 1.2, yOffset - 15);
+            ctx.lineTo(xOffset + sway * 1.2, yOffset - 70);
+            ctx.lineTo(xOffset + 40 + sway * 1.2, yOffset - 15);
+            ctx.closePath();
+            ctx.fill();
+
+            // Segment 1 (Top Peak)
+            ctx.beginPath();
+            ctx.moveTo(xOffset - 25 + sway * 1.5, yOffset - 50);
+            ctx.lineTo(xOffset + sway * 1.5, yOffset - 105);
+            ctx.lineTo(xOffset + 25 + sway * 1.5, yOffset - 50);
+            ctx.closePath();
+            ctx.fill();
+        }
+
+        // Foreground Rock & wild flowers
+        function drawForegroundRock(blurAmt) {
+            const evPreset = state.ambientLightEV;
+
+            // Draw Foreground grass hill
+            ctx.fillStyle = evPreset === 0 ? "#022c22" : (evPreset === 6 ? "#14532d" : "#15803d");
+            ctx.beginPath();
+            ctx.moveTo(-50, canvasHeight * 0.72);
+            ctx.quadraticCurveTo(300, canvasHeight * 0.65, 550, canvasHeight * 0.95);
+            ctx.lineTo(550, canvasHeight);
+            ctx.lineTo(-50, canvasHeight);
+            ctx.closePath();
+            ctx.fill();
+
+            // Draw detailed textured Boulder
+            const rockColor = evPreset === 0 ? "#111827" : (evPreset === 6 ? "#1f2937" : "#4b5563");
+            const rockHighlight = evPreset === 0 ? "#1f2937" : (evPreset === 6 ? "#374151" : "#9ca3af");
+
+            ctx.fillStyle = rockColor;
+            ctx.beginPath();
+            ctx.moveTo(40, canvasHeight * 0.88);
+            ctx.lineTo(90, canvasHeight * 0.71);
+            ctx.lineTo(190, canvasHeight * 0.68);
+            ctx.lineTo(290, canvasHeight * 0.82);
+            ctx.lineTo(250, canvasHeight);
+            ctx.lineTo(20, canvasHeight);
+            ctx.closePath();
+            ctx.fill();
+
+            // Shading facets of rock
+            ctx.fillStyle = rockHighlight;
+            ctx.beginPath();
+            ctx.moveTo(90, canvasHeight * 0.71);
+            ctx.lineTo(190, canvasHeight * 0.68);
+            ctx.lineTo(150, canvasHeight * 0.85);
+            ctx.lineTo(40, canvasHeight * 0.88);
+            ctx.closePath();
+            ctx.fill();
+
+            // Draw some tiny wildflowers moving with wind forces
+            const windShift = Math.sin(animOffset * 0.5) * (state.windSpeed / 5);
+            ctx.strokeStyle = "#16a34a";
+            ctx.lineWidth = 3.5;
+
+            // Flower stems
+            for (let i = 0; i < 4; i++) {
+                const fX = 140 + (i * 35);
+                const fY = canvasHeight * 0.75 + (i * 10);
+                
+                ctx.beginPath();
+                ctx.moveTo(fX, fY);
+                ctx.quadraticCurveTo(fX + windShift * 0.5, fY - 30, fX + windShift, fY - 50);
+                ctx.stroke();
+
+                // Bright yellow flower heads
+                ctx.fillStyle = evPreset === 0 ? "#b45309" : "#facc15";
+                ctx.beginPath();
+                ctx.arc(fX + windShift, fY - 50, 6, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        // Apply visual brightness filter based on exposure errors
+        function drawExposureFilter() {
+            const err = physics.exposureError;
+            
+            // Limit the maximum darkening/lightening exposure effects in viewfinder so controls are still visible
+            if (err > 0.2) {
+                // Underexposed -> draw semi-transparent black overlay
+                const opacity = Math.min((err / 3) * 0.9, 0.96); // don't make it pitch black
+                ctx.fillStyle = `rgba(0, 0, 0, ${opacity})`;
+                ctx.fillRect(0, 0, canvasWidth, canvasHeight);
+            } else if (err < -0.2) {
+                // Overexposed -> draw semi-transparent white wash overlay
+                const opacity = Math.min((Math.abs(err) / 3) * 0.85, 0.92);
+                ctx.fillStyle = `rgba(255, 255, 255, ${opacity})`;
+                ctx.fillRect(0, 0, canvasWidth, canvasHeight);
+            }
+        }
+
+        // Generate digital grain matching camera high ISO noise
+        function drawNoiseOverlay(isoValue) {
+            // Noise level scales from ISO 800 to ISO 25600
+            const noiseIntensity = (isoValue / 25600) * 0.15;
+            
+            const imgData = ctx.getImageData(0, 0, canvasWidth, canvasHeight);
+            const data = imgData.data;
+            
+            for (let i = 0; i < data.length; i += 4) {
+                if (Math.random() < noiseIntensity) {
+                    const noise = (Math.random() - 0.5) * 85;
+                    data[i] = Math.min(Math.max(data[i] + noise, 0), 255);     // Red
+                    data[i+1] = Math.min(Math.max(data[i+1] + noise, 0), 255); // Green
+                    data[i+2] = Math.min(Math.max(data[i+2] + noise, 0), 255); // Blue
+                }
+            }
+            ctx.putImageData(imgData, 0, 0);
+        }
+
+        // Rule of Thirds camera grid lines
+        function drawViewfinderGrid() {
+            ctx.strokeStyle = "rgba(255, 255, 255, 0.35)";
+            ctx.lineWidth = 1;
+            ctx.setLineDash([4, 4]);
+
+            // Vertical division lines
+            ctx.beginPath();
+            ctx.moveTo(canvasWidth / 3, 0);
+            ctx.lineTo(canvasWidth / 3, canvasHeight);
+            ctx.moveTo((canvasWidth / 3) * 2, 0);
+            ctx.lineTo((canvasWidth / 3) * 2, canvasHeight);
+
+            // Horizontal lines
+            ctx.moveTo(0, canvasHeight / 3);
+            ctx.lineTo(canvasWidth, canvasHeight / 3);
+            ctx.moveTo(0, (canvasHeight / 3) * 2);
+            ctx.lineTo(canvasWidth, (canvasHeight / 3) * 2);
+            ctx.stroke();
+            
+            ctx.setLineDash([]); // Reset line pattern
+        }
+    </script>
+</body>
+</html>
